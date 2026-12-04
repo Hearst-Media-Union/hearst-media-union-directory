@@ -6,66 +6,87 @@
         Import Dashboard
       </h1>
       <p class="max-w-2xl text-sm text-slate-600">
-        Upload a workbook to validate rows and review proposed changes before applying an import.
+        Validate workbooks, review proposed changes, and view past imports.
       </p>
     </section>
 
-    <section class="max-w-2xl">
-      <article class="rounded-lg border border-(--color-border) bg-white p-5 shadow-sm">
-        <p class="font-condensed text-xl font-semibold text-(--color-brand-navy)">
-          Workbook Upload
-        </p>
-        <p class="mt-2 text-sm leading-6 text-slate-600">
-          Upload monthly HR workbooks for validation before applying changes.
-        </p>
+    <nav aria-label="Import dashboard views" class="flex flex-wrap gap-2">
+      <button
+        v-for="view in views"
+        :key="view.id"
+        type="button"
+        :aria-pressed="activeView === view.id"
+        :class="
+          activeView === view.id
+            ? 'bg-(--color-brand-navy) text-white'
+            : 'border border-(--color-border) bg-white text-(--color-brand-navy) hover:border-(--color-brand-red)'
+        "
+        class="min-h-10 rounded-md px-4 py-2 text-sm font-medium"
+        @click="activeView = view.id"
+      >
+        {{ view.label }}
+      </button>
+    </nav>
 
-        <label
-          class="mt-4 flex cursor-pointer flex-col gap-2 rounded-md border border-dashed border-(--color-border) bg-slate-50 p-4 text-sm transition-colors hover:border-(--color-brand-red)"
-        >
-          <span class="font-medium text-(--color-brand-navy)">Select workbook</span>
-          <span class="text-xs text-slate-500">Accepted format: .xlsx</span>
-          <input class="sr-only" type="file" accept=".xlsx" @change="handleWorkbookChange" />
-        </label>
+    <div v-show="activeView === 'upload'" class="space-y-6">
+      <section class="max-w-2xl">
+        <article class="rounded-lg border border-(--color-border) bg-white p-5 shadow-sm">
+          <p class="font-condensed text-xl font-semibold text-(--color-brand-navy)">
+            Workbook Upload
+          </p>
+          <p class="mt-2 text-sm leading-6 text-slate-600">
+            Upload monthly HR workbooks for validation before applying changes.
+          </p>
 
-        <div v-if="selectedWorkbook" class="mt-4 space-y-3 rounded-md bg-slate-50 p-4">
-          <div class="space-y-1 text-sm">
-            <p class="font-medium text-(--color-brand-navy)">{{ selectedWorkbookName }}</p>
-            <p class="text-xs text-slate-500">
-              {{ selectedWorkbookSize }} · Last modified {{ selectedWorkbookLastModified }}
-            </p>
+          <label
+            class="mt-4 flex cursor-pointer flex-col gap-2 rounded-md border border-dashed border-(--color-border) bg-slate-50 p-4 text-sm transition-colors hover:border-(--color-brand-red)"
+          >
+            <span class="font-medium text-(--color-brand-navy)">Select workbook</span>
+            <span class="text-xs text-slate-500">Accepted format: .xlsx</span>
+            <input class="sr-only" type="file" accept=".xlsx" @change="handleWorkbookChange" />
+          </label>
+
+          <div v-if="selectedWorkbook" class="mt-4 space-y-3 rounded-md bg-slate-50 p-4">
+            <div class="space-y-1 text-sm">
+              <p class="font-medium text-(--color-brand-navy)">{{ selectedWorkbookName }}</p>
+              <p class="text-xs text-slate-500">
+                {{ selectedWorkbookSize }} · Last modified {{ selectedWorkbookLastModified }}
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="rounded-md bg-(--color-brand-red) px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300 hover:cursor-pointer"
+                :disabled="isRunningDryRun"
+                @click="runDryRun"
+              >
+                {{ isRunningDryRun ? 'Running Dry Run…' : 'Run Dry Run' }}
+              </button>
+
+              <button
+                type="button"
+                class="rounded-md border border-(--color-border) px-3 py-2 text-sm font-medium text-(--color-brand-navy) hover:border-(--color-brand-red)"
+                @click="clearSelectedWorkbook"
+              >
+                Clear
+              </button>
+            </div>
           </div>
 
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              class="rounded-md bg-(--color-brand-red) px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300 hover:cursor-pointer"
-              :disabled="isRunningDryRun"
-              @click="runDryRun"
-            >
-              {{ isRunningDryRun ? 'Running Dry Run…' : 'Run Dry Run' }}
-            </button>
+          <p v-else class="mt-3 text-xs font-medium text-slate-500">No workbook selected</p>
+        </article>
+      </section>
+      <p
+        v-if="dryRunError"
+        class="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+      >
+        {{ dryRunError }}
+      </p>
 
-            <button
-              type="button"
-              class="rounded-md border border-(--color-border) px-3 py-2 text-sm font-medium text-(--color-brand-navy) hover:border-(--color-brand-red)"
-              @click="clearSelectedWorkbook"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-
-        <p v-else class="mt-3 text-xs font-medium text-slate-500">No workbook selected</p>
-      </article>
-    </section>
-    <p
-      v-if="dryRunError"
-      class="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-    >
-      {{ dryRunError }}
-    </p>
-
-    <AdminImportDryRunSummary v-if="dryRunResult" :result="dryRunResult" />
+      <AdminImportDryRunSummary v-if="dryRunResult" :result="dryRunResult" />
+    </div>
+    <AdminImportHistory v-if="activeView === 'history'" />
   </main>
 </template>
 <script setup lang="ts">
@@ -73,7 +94,13 @@ import { computed, ref } from 'vue'
 import { supabase } from '@/lib/supabaseClient'
 import type { ImportDryRunResponse } from '@/types/import'
 import AdminImportDryRunSummary from '@/components/admin/AdminImportDryRunSummary.vue'
+import AdminImportHistory from '@/components/admin/AdminImportHistory.vue'
 
+const views = [
+  { id: 'upload', label: 'Workbook Upload' },
+  { id: 'history', label: 'Import History' },
+] as const
+const activeView = ref<(typeof views)[number]['id']>('upload')
 const selectedWorkbook = ref<File | null>(null)
 const isRunningDryRun = ref(false)
 const dryRunError = ref('')
