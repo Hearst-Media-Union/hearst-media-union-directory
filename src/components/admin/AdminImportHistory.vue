@@ -4,7 +4,7 @@
       <h2 class="font-condensed text-2xl font-semibold text-(--color-brand-navy)">
         Import History
       </h2>
-      <p class="mt-1 text-sm text-slate-600">Previously applied import batches, newest first.</p>
+      <p class="mt-1 text-sm text-slate-600">Import batches, newest first.</p>
     </div>
 
     <BasePageState
@@ -26,6 +26,7 @@
     <template v-else>
       <p class="text-xs text-slate-500">
         Updated counts represent matched active rows and may include records with no field changes.
+        Failed batches may have applied some changes before the failure.
       </p>
       <div class="overflow-x-auto">
         <table class="w-full min-w-[720px] text-left text-sm">
