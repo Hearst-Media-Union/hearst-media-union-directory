@@ -4,6 +4,12 @@ export type ImportSheetCounts = {
   promotions: number
 }
 
+export type ImportSheetValidation = {
+  totalRows: number
+  validRows: number
+  missingEmployeeNumberCount: number
+}
+
 export type ImportDuplicateEmployeeNumberResult = {
   duplicateEmployeeNumbers: string[]
   duplicateCount: number
@@ -20,6 +26,24 @@ export type ImportOverlapSummary = {
   activeAndPromotionsCount: number
   leaversAndPromotionsCount: number
   totalOverlapCount: number
+}
+
+export type ImportOverlapDetails = {
+  activeAndLeavers: string[]
+  activeAndPromotions: string[]
+  leaversAndPromotions: string[]
+  summary: ImportOverlapSummary
+}
+
+export type ImportCoreFieldChange = {
+  field: string
+  previousValue: string | null
+  newValue: string | null
+}
+
+export type ImportSensitiveFieldChange = {
+  field: string
+  newValue: string | number | null
 }
 
 export type ImportDryRunResponse = {
@@ -45,33 +69,73 @@ export type ImportDryRunResponse = {
       existingMemberLookupEntries: number
     }
     validation: {
-      active: {
-        invalidRowCount: number
-      }
-      leavers: {
-        invalidRowCount: number
-      }
-      promotions: {
-        invalidRowCount: number
-      }
+      active: ImportSheetValidation
+      leavers: ImportSheetValidation
+      promotions: ImportSheetValidation
     }
     duplicates: ImportDuplicateResult
-    overlaps: ImportOverlapSummary
-    importPlan: Record<string, unknown>
+    overlaps: ImportOverlapSummary | ImportOverlapDetails
+    importPlan: {
+      activeCandidateCount: number
+      leaverCandidateCount: number
+      promotionCandidateCount: number
+      totalCandidateCount: number
+    }
     memberActionPlan: {
-      createCount: number
-      updateCount: number
-      inactivateCount: number
+      toCreateCount: number
+      toUpdateCount: number
+      toInactivateCount: number
+      totalActionCount: number
     }
     coreMemberFieldUpdatePlan: {
-      updateCount: number
+      toUpdateCount: number
+      totalFieldUpdateCount: number
     }
     sensitiveDetailPlan: {
-      updateCount: number
+      toUpdateCount: number
+      totalFieldUpdateCount: number
     }
     historyActionPlan: {
-      rowCount: number
+      createdCount: number
+      coreFieldUpdatedCount: number
+      sensitiveFieldUpdatedCount: number
+      inactivatedCount: number
+      totalHistoryRowCount: number
     }
-    sampleActions: Record<string, unknown>
+    sampleActions: {
+      memberCreates?: {
+        employeeNumber: string
+        row: {
+          legalFirstName: string | null
+          legalLastName: string | null
+        }
+      }[]
+      memberUpdates: {
+        employeeNumber: string
+        existingMember: {
+          isActive: boolean
+        }
+      }[]
+      memberInactivations: {
+        employeeNumber: string
+        reason: 'leaver' | 'promotion'
+        row: {
+          inactiveAt: string | null
+        }
+      }[]
+      coreMemberFieldUpdates: {
+        employeeNumber: string
+        updates: ImportCoreFieldChange[]
+      }[]
+      sensitiveDetailUpdates: {
+        employeeNumber: string
+        updates: ImportSensitiveFieldChange[]
+      }[]
+      historyRows: {
+        employeeNumber: string
+        actionType: string
+        reason: string
+      }[]
+    }
   }
 }

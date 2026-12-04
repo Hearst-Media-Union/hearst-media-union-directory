@@ -19,7 +19,11 @@ import type {
 } from '../workbook/loadWorkbook.js'
 import type { MappedImportRows } from '../mapping/mapImportRows.js'
 import type { DedupedMappedRows } from '../validation/dedupeMappedRows.js'
-import type { MemberUpdateAction, MemberInactivateAction } from '../planning/planMemberActions.js'
+import type {
+  MemberCreateAction,
+  MemberUpdateAction,
+  MemberInactivateAction,
+} from '../planning/planMemberActions.js'
 import type { CoreMemberFieldUpdateAction } from '../planning/planCoreMemberFieldUpdates.js'
 import type { SensitiveDetailUpdateAction } from '../planning/planSensitiveDetailActions.js'
 import type { HistoryAction } from '../planning/planHistoryActions.js'
@@ -55,13 +59,14 @@ export type DryRunReport = {
   }
   validation: ReturnType<typeof validateMappedRows>
   duplicates: ReturnType<typeof detectDuplicateEmployeeNumbers>
-  overlaps: ReturnType<typeof detectCrossSheetOverlaps>['summary']
+  overlaps: ReturnType<typeof detectCrossSheetOverlaps>
   importPlan: ReturnType<typeof buildImportPlan>['summary']
   memberActionPlan: ReturnType<typeof planMemberActions>['summary']
   coreMemberFieldUpdatePlan: ReturnType<typeof planCoreMemberFieldUpdates>['summary']
   sensitiveDetailPlan: ReturnType<typeof planSensitiveDetailActions>['summary']
   historyActionPlan: ReturnType<typeof planHistoryActions>['summary']
   sampleActions: {
+    memberCreates: MemberCreateAction[]
     memberUpdates: MemberUpdateAction[]
     memberInactivations: MemberInactivateAction[]
     coreMemberFieldUpdates: CoreMemberFieldUpdateAction[]
@@ -132,13 +137,14 @@ function buildReportFromWorkbook(
     },
     validation,
     duplicates,
-    overlaps: overlaps.summary,
+    overlaps,
     importPlan: importPlan.summary,
     memberActionPlan: memberActionPlan.summary,
     coreMemberFieldUpdatePlan: coreMemberFieldUpdatePlan.summary,
     sensitiveDetailPlan: sensitiveDetailPlan.summary,
     historyActionPlan: historyActionPlan.summary,
     sampleActions: {
+      memberCreates: memberActionPlan.toCreate,
       memberUpdates: memberActionPlan.toUpdate,
       memberInactivations: memberActionPlan.toInactivate,
       coreMemberFieldUpdates: coreMemberFieldUpdatePlan.toUpdate,

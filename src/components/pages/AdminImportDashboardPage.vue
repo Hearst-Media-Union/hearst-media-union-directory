@@ -6,11 +6,11 @@
         Import Dashboard
       </h1>
       <p class="max-w-2xl text-sm text-slate-600">
-        Review member import workflows, dry runs, and import history.
+        Upload a workbook to validate rows and review proposed changes before applying an import.
       </p>
     </section>
 
-    <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <section class="max-w-2xl">
       <article class="rounded-lg border border-(--color-border) bg-white p-5 shadow-sm">
         <p class="font-condensed text-xl font-semibold text-(--color-brand-navy)">
           Workbook Upload
@@ -56,22 +56,6 @@
         </div>
 
         <p v-else class="mt-3 text-xs font-medium text-slate-500">No workbook selected</p>
-      </article>
-
-      <article class="rounded-lg border border-(--color-border) bg-white p-5 shadow-sm">
-        <p class="font-condensed text-xl font-semibold text-(--color-brand-navy)">Dry-Run Review</p>
-        <p class="mt-2 text-sm leading-6 text-slate-600">
-          Review planned member updates, sensitive detail changes, and warnings before import.
-        </p>
-        <p class="mt-4 text-xs font-medium text-slate-500">Coming later</p>
-      </article>
-
-      <article class="rounded-lg border border-(--color-border) bg-white p-5 shadow-sm">
-        <p class="font-condensed text-xl font-semibold text-(--color-brand-navy)">Import History</p>
-        <p class="mt-2 text-sm leading-6 text-slate-600">
-          View completed import batches and past import results.
-        </p>
-        <p class="mt-4 text-xs font-medium text-slate-500">Coming later</p>
       </article>
     </section>
     <p
