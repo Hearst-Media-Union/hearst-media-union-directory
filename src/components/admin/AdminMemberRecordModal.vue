@@ -271,6 +271,27 @@
           />
         </div>
       </section>
+
+      <section v-if="!isEditing" class="space-y-3 border-t border-(--color-app-border) pt-5">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="font-condensed text-lg font-semibold text-(--color-brand-navy)">
+            Member History
+          </h3>
+          <button
+            type="button"
+            class="text-sm font-medium text-slate-600 hover:text-(--color-brand-navy)"
+            :aria-expanded="isHistoryVisible"
+            @click="isHistoryVisible = !isHistoryVisible"
+          >
+            {{ isHistoryVisible ? 'Hide history' : 'Show history' }}
+          </button>
+        </div>
+        <AdminMemberHistory
+          v-if="isHistoryVisible"
+          :key="selectedMember.id"
+          :member-id="selectedMember.id"
+        />
+      </section>
     </div>
 
     <template #footer>
@@ -311,6 +332,7 @@
 import { ref } from 'vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import AdminMemberRecordField from '@/components/admin/AdminMemberRecordField.vue'
+import AdminMemberHistory from '@/components/admin/AdminMemberHistory.vue'
 import type { AdminEditableMember } from '@/types/member'
 
 defineProps<{
@@ -338,9 +360,11 @@ const emit = defineEmits<{
 }>()
 
 const isSensitiveInformationVisible = ref(false)
+const isHistoryVisible = ref(false)
 
 function closeModal() {
   isSensitiveInformationVisible.value = false
+  isHistoryVisible.value = false
   emit('close')
 }
 
