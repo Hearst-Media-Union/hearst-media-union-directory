@@ -20,6 +20,7 @@
     <div v-else class="relative">
       <input
         :id="inputId"
+        ref="searchInput"
         v-model="searchTerm"
         type="search"
         class="h-10 w-full rounded border border-(--color-border) bg-white px-3 text-sm"
@@ -50,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { MemberListItem } from '@/types/member'
 
 const props = defineProps<{
@@ -63,6 +64,7 @@ const emit = defineEmits<{
 }>()
 
 const searchTerm = ref('')
+const searchInput = ref<HTMLInputElement | null>(null)
 const inputId = 'admin-member-search'
 
 const selectedMember = computed(
@@ -90,7 +92,9 @@ function selectMember(member: MemberListItem) {
   searchTerm.value = ''
 }
 
-function clearSelectedMember() {
+async function clearSelectedMember() {
   emit('update:selectedMemberId', '')
+  await nextTick()
+  searchInput.value?.focus()
 }
 </script>
