@@ -1,6 +1,13 @@
-import type { ExistingMemberLookup, ExistingMemberRecord } from '../adapters/buildExistingMemberLookup.js'
+import type {
+  ExistingMemberLookup,
+  ExistingMemberRecord,
+} from '../adapters/buildExistingMemberLookup.js'
 import type { ImportPlan } from './buildImportPlan.js'
-import type { ActiveImportRow, LeaverImportRow, PromotionImportRow } from '../mapping/mapImportRow.js'
+import type {
+  ActiveImportRow,
+  LeaverImportRow,
+  PromotionImportRow,
+} from '../mapping/mapImportRow.js'
 
 export type MemberCreateAction = {
   type: 'create'
@@ -18,7 +25,8 @@ export type MemberUpdateAction = {
 export type MemberInactivateAction = {
   type: 'inactivate'
   employeeNumber: string
-  existingMember: ExistingMemberRecord
+  existingMember: ExistingMemberRecord | null
+  wasActive: boolean
   row: LeaverImportRow | PromotionImportRow
   reason: 'leaver' | 'promotion'
 }
@@ -42,6 +50,10 @@ export function planMemberActions(
   const toCreate: MemberCreateAction[] = []
   const toUpdate: MemberUpdateAction[] = []
   const toInactivate: MemberInactivateAction[] = []
+  const activeState = new Map<string, boolean>()
+  for (const [employeeNumber, member] of existingMemberLookup) {
+    activeState.set(employeeNumber, member.isActive)
+  }
 
   for (const row of importPlan.activeCandidates) {
     const employeeNumber = row.employeeNumber
@@ -58,6 +70,7 @@ export function planMemberActions(
         employeeNumber,
         row,
       })
+      activeState.set(employeeNumber, true)
       continue
     }
 
@@ -67,6 +80,7 @@ export function planMemberActions(
       existingMember,
       row,
     })
+    activeState.set(employeeNumber, true)
   }
 
   for (const row of importPlan.leaverCandidates) {
@@ -78,17 +92,19 @@ export function planMemberActions(
 
     const existingMember = existingMemberLookup.get(employeeNumber)
 
-    if (!existingMember || !existingMember.isActive) {
+    if (!activeState.has(employeeNumber)) {
       continue
     }
 
     toInactivate.push({
       type: 'inactivate',
       employeeNumber,
-      existingMember,
+      existingMember: existingMember ?? null,
+      wasActive: activeState.get(employeeNumber) ?? false,
       row,
       reason: 'leaver',
     })
+    activeState.set(employeeNumber, false)
   }
 
   for (const row of importPlan.promotionCandidates) {
@@ -100,17 +116,19 @@ export function planMemberActions(
 
     const existingMember = existingMemberLookup.get(employeeNumber)
 
-    if (!existingMember || !existingMember.isActive) {
+    if (!activeState.has(employeeNumber)) {
       continue
     }
 
     toInactivate.push({
       type: 'inactivate',
       employeeNumber,
-      existingMember,
+      existingMember: existingMember ?? null,
+      wasActive: activeState.get(employeeNumber) ?? false,
       row,
       reason: 'promotion',
     })
+    activeState.set(employeeNumber, false)
   }
 
   return {

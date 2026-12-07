@@ -1,8 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { loadWorkbook } from '../workbook/loadWorkbook.js';
-import { mapActiveRow } from '../mapping/mapImportRow.js';
 import { getExistingMembers } from '../adapters/getExistingMembers.js';
-import { mapLeaverRow, mapPromotionRow } from '../mapping/mapImportRow.js';
+import { buildSharedImportPlan } from '../engine/buildDryRunReport.js';
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!supabaseUrl || !supabaseServiceRoleKey) {
@@ -63,22 +62,12 @@ function buildPromotionSnapshots(importBatchId, rows, rawRows) {
         unit_tier: null,
     }));
 }
-function valuesAreDifferent(currentValue, nextValue) {
-    return currentValue !== nextValue;
-}
-function buildSensitiveDetailRows(activeRows, existingByEmployeeNumber) {
+function buildSensitiveDetailRows(activeRows, existingByEmployeeNumber, plannedEmployeeNumbers) {
     return activeRows
-        .filter((row) => row.employeeNumber)
+        .filter((row) => row.employeeNumber && plannedEmployeeNumbers.has(row.employeeNumber))
         .map((row) => {
         const existing = existingByEmployeeNumber.get(row.employeeNumber);
         if (!existing) {
-            return null;
-        }
-        const hasSensitiveDetailChange = valuesAreDifferent(existing.annualSalaryOrHourlyRate, row.annualSalaryOrHourlyRate) ||
-            valuesAreDifferent(existing.dateOfBirth, row.dateOfBirth) ||
-            valuesAreDifferent(existing.gender, row.gender) ||
-            valuesAreDifferent(existing.ethnicity, row.ethnicity);
-        if (!hasSensitiveDetailChange) {
             return null;
         }
         return {
@@ -94,17 +83,12 @@ function buildSensitiveDetailRows(activeRows, existingByEmployeeNumber) {
 export async function applyImport(input) {
     const workbook = loadWorkbook(input.workbookPath);
     const processedCount = countProcessedRows(workbook);
-    // map active, leaver, and promotion rows
-    const activeRows = workbook.rows.active.map(mapActiveRow);
-    const leaverRows = workbook.rows.leavers.map(mapLeaverRow);
-    const promotionRows = workbook.rows.promotions.map(mapPromotionRow);
-    // fetch existing members
     const existingMembers = await getExistingMembers(workbook.rows);
-    const existingByEmployeeNumber = new Map(existingMembers.map((m) => [m.employeeNumber, m]));
-    // determine new members to create
-    const membersToCreate = activeRows.filter((row) => row.employeeNumber && !existingByEmployeeNumber.has(row.employeeNumber));
-    // determine existing members to update
-    const membersToUpdate = activeRows.filter((row) => row.employeeNumber && existingByEmployeeNumber.has(row.employeeNumber));
+    const plan = buildSharedImportPlan(workbook.rows, existingMembers);
+    const activeRows = plan.dedupedRows.active;
+    const membersToCreate = plan.memberActionPlan.toCreate.map((action) => action.row);
+    const membersToUpdate = plan.memberActionPlan.toUpdate.map((action) => action.row);
+    const existingByEmployeeNumber = new Map(existingMembers.map((member) => [member.employeeNumber, member]));
     // create import batch
     const { data, error } = await supabase
         .from('import_batches')
@@ -128,9 +112,9 @@ export async function applyImport(input) {
         let inactiveCount = 0;
         let historyRowCount = 0;
         const snapshotRows = [
-            ...buildActiveSnapshots(importBatchId, activeRows, workbook.rows.active),
-            ...buildLeaverSnapshots(importBatchId, leaverRows, workbook.rows.leavers),
-            ...buildPromotionSnapshots(importBatchId, promotionRows, workbook.rows.promotions),
+            ...buildActiveSnapshots(importBatchId, plan.mappedRows.active, workbook.rows.active),
+            ...buildLeaverSnapshots(importBatchId, plan.mappedRows.leavers, workbook.rows.leavers),
+            ...buildPromotionSnapshots(importBatchId, plan.mappedRows.promotions, workbook.rows.promotions),
         ];
         if (snapshotRows.length > 0) {
             const { error: snapshotInsertError } = await supabase
@@ -180,6 +164,9 @@ export async function applyImport(input) {
             if (insertMembersError) {
                 throw new Error(`Failed to create members: ${insertMembersError.message}`);
             }
+            if ((createdMembers ?? []).length !== membersToCreate.length) {
+                throw new Error('Created members were not all returned by the database');
+            }
             for (const member of createdMembers ?? []) {
                 if (!member.employee_number) {
                     continue;
@@ -213,51 +200,6 @@ export async function applyImport(input) {
             const existingMember = existingByEmployeeNumber.get(row.employeeNumber);
             if (!existingMember) {
                 continue;
-            }
-            // ---- HISTORY DETECTION ----
-            const historyRows = [];
-            // assignment_name
-            if ((existingMember.assignmentName ?? null) !== (row.assignmentName ?? null)) {
-                historyRows.push({
-                    member_id: existingMember.memberId,
-                    import_batch_id: importBatchId,
-                    change_source: 'import',
-                    field_name: 'assignment_name',
-                    old_value: existingMember.assignmentName ?? null,
-                    new_value: row.assignmentName ?? null,
-                });
-            }
-            // unit_title
-            if ((existingMember.unitTitle ?? null) !== (row.unitTitle ?? null)) {
-                historyRows.push({
-                    member_id: existingMember.memberId,
-                    import_batch_id: importBatchId,
-                    change_source: 'import',
-                    field_name: 'unit_title',
-                    old_value: existingMember.unitTitle ?? null,
-                    new_value: row.unitTitle ?? null,
-                });
-            }
-            // is_active (reactivation)
-            if (existingMember.isActive === false) {
-                historyRows.push({
-                    member_id: existingMember.memberId,
-                    import_batch_id: importBatchId,
-                    change_source: 'import',
-                    field_name: 'is_active',
-                    old_value: 'false',
-                    new_value: 'true',
-                });
-            }
-            // insert history rows if any
-            if (historyRows.length > 0) {
-                const { error: historyError } = await supabase
-                    .from('member_change_history')
-                    .insert(historyRows);
-                if (historyError) {
-                    throw new Error(`Failed to insert history for member ${existingMember.memberId}: ${historyError.message}`);
-                }
-                historyRowCount += historyRows.length;
             }
             const { error: updateMemberError } = await supabase
                 .from('members')
@@ -296,32 +238,17 @@ export async function applyImport(input) {
                 unitTier: row.unitTier,
             });
         }
-        // process leavers
-        for (const row of leaverRows) {
-            if (!row.employeeNumber) {
-                continue;
-            }
-            const existingMember = existingByEmployeeNumber.get(row.employeeNumber);
-            if (!existingMember) {
-                continue;
-            }
-            const inactiveReason = row.sourceActionName
-                ? row.sourceActionName.trim().toLowerCase().replace(/\s+/g, '_')
-                : 'left_company';
-            if (existingMember.isActive === true) {
-                const { error: historyError } = await supabase.from('member_change_history').insert({
-                    member_id: existingMember.memberId,
-                    import_batch_id: importBatchId,
-                    change_source: 'import',
-                    field_name: 'is_active',
-                    old_value: 'true',
-                    new_value: 'false',
-                });
-                if (historyError) {
-                    throw new Error(`Failed to insert history for member ${existingMember.memberId}: ${historyError.message}`);
-                }
-                historyRowCount++;
-            }
+        // Apply later sheets in the same order as the shared plan.
+        for (const action of plan.memberActionPlan.toInactivate) {
+            const member = existingByEmployeeNumber.get(action.employeeNumber);
+            if (!member)
+                throw new Error(`Missing member for planned inactivation: ${action.employeeNumber}`);
+            const row = action.row;
+            const inactiveReason = action.reason === 'promotion'
+                ? 'promoted_out_of_union'
+                : 'sourceActionName' in row && row.sourceActionName
+                    ? row.sourceActionName.trim().toLowerCase().replace(/\s+/g, '_')
+                    : 'left_company';
             const { error } = await supabase
                 .from('members')
                 .update({
@@ -330,99 +257,50 @@ export async function applyImport(input) {
                 inactive_at: row.inactiveAt,
                 last_seen_import_batch_id: importBatchId,
             })
-                .eq('id', existingMember.memberId);
-            if (error) {
-                throw new Error(`Failed to inactivate member ${existingMember.memberId}: ${error.message}`);
-            }
-            existingByEmployeeNumber.set(row.employeeNumber, {
-                ...existingMember,
-                isActive: false,
-            });
+                .eq('id', member.memberId);
+            if (error)
+                throw new Error(`Failed to inactivate member ${member.memberId}: ${error.message}`);
+            existingByEmployeeNumber.set(action.employeeNumber, { ...member, isActive: false });
             inactiveCount++;
         }
-        // process promotions
-        for (const row of promotionRows) {
-            if (!row.employeeNumber) {
-                continue;
+        const sensitiveFields = new Set([
+            'annualSalaryOrHourlyRate',
+            'dateOfBirth',
+            'gender',
+            'ethnicity',
+        ]);
+        const sensitiveEmployeeNumbers = new Set(plan.sensitiveDetailPlan.toUpdate
+            .filter((action) => action.updates.some((update) => sensitiveFields.has(update.field)))
+            .map((action) => action.employeeNumber));
+        for (const action of plan.memberActionPlan.toCreate) {
+            if (action.row.annualSalaryOrHourlyRate !== null ||
+                action.row.dateOfBirth !== null ||
+                action.row.gender !== null ||
+                action.row.ethnicity !== null) {
+                sensitiveEmployeeNumbers.add(action.employeeNumber);
             }
-            const existingMember = existingByEmployeeNumber.get(row.employeeNumber);
-            if (!existingMember) {
-                continue;
-            }
-            if (existingMember.isActive === true) {
-                const { error: historyError } = await supabase.from('member_change_history').insert({
-                    member_id: existingMember.memberId,
-                    import_batch_id: importBatchId,
-                    change_source: 'import',
-                    field_name: 'is_active',
-                    old_value: 'true',
-                    new_value: 'false',
-                });
-                if (historyError) {
-                    throw new Error(`Failed to insert history for member ${existingMember.memberId}: ${historyError.message}`);
-                }
-                historyRowCount++;
-            }
-            const { error } = await supabase
-                .from('members')
-                .update({
-                is_active: false,
-                inactive_reason: 'promoted_out_of_union',
-                inactive_at: row.inactiveAt,
-                last_seen_import_batch_id: importBatchId,
-            })
-                .eq('id', existingMember.memberId);
-            if (error) {
-                throw new Error(`Failed to inactivate member ${existingMember.memberId}: ${error.message}`);
-            }
-            existingByEmployeeNumber.set(row.employeeNumber, {
-                ...existingMember,
-                isActive: false,
-            });
-            inactiveCount++;
         }
-        const sensitiveRows = buildSensitiveDetailRows(activeRows, existingByEmployeeNumber);
-        const salaryHistoryRows = [];
-        for (const row of activeRows) {
-            if (!row.employeeNumber) {
-                continue;
-            }
-            const existingMember = existingByEmployeeNumber.get(row.employeeNumber);
-            if (!existingMember) {
-                continue;
-            }
-            const { data: existingSensitiveRow, error: existingSensitiveError } = await supabase
-                .from('member_sensitive_details')
-                .select('annual_salary_or_hourly_rate')
-                .eq('member_id', existingMember.memberId)
-                .maybeSingle();
-            if (existingSensitiveError) {
-                throw new Error(`Failed to load existing sensitive details for ${existingMember.memberId}: ${existingSensitiveError.message}`);
-            }
-            const oldSalary = existingSensitiveRow?.annual_salary_or_hourly_rate != null
-                ? String(existingSensitiveRow.annual_salary_or_hourly_rate)
-                : null;
-            const newSalary = row.annualSalaryOrHourlyRate != null ? String(row.annualSalaryOrHourlyRate) : null;
-            if (oldSalary === newSalary) {
-                continue;
-            }
-            salaryHistoryRows.push({
-                member_id: existingMember.memberId,
+        const sensitiveRows = buildSensitiveDetailRows(activeRows, existingByEmployeeNumber, sensitiveEmployeeNumbers);
+        const historyRows = plan.historyActionPlan.rows.map((action) => {
+            const member = existingByEmployeeNumber.get(action.employeeNumber);
+            if (!member)
+                throw new Error(`Missing member for planned history: ${action.employeeNumber}`);
+            return {
+                member_id: member.memberId,
                 import_batch_id: importBatchId,
                 change_source: 'import',
-                field_name: 'salary',
-                old_value: oldSalary,
-                new_value: newSalary,
-            });
-        }
-        if (salaryHistoryRows.length > 0) {
-            const { error: salaryHistoryError } = await supabase
+                field_name: action.fieldName,
+                old_value: action.previousValue,
+                new_value: action.newValue,
+            };
+        });
+        if (historyRows.length > 0) {
+            const { error: historyError } = await supabase
                 .from('member_change_history')
-                .insert(salaryHistoryRows);
-            if (salaryHistoryError) {
-                throw new Error(`Failed to insert salary history: ${salaryHistoryError.message}`);
-            }
-            historyRowCount += salaryHistoryRows.length;
+                .insert(historyRows);
+            if (historyError)
+                throw new Error(`Failed to insert import history: ${historyError.message}`);
+            historyRowCount = historyRows.length;
         }
         if (sensitiveRows.length > 0) {
             const { error: sensitiveError } = await supabase

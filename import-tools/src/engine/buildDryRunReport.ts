@@ -81,12 +81,10 @@ export type DryRunReport = {
   }
 }
 
-function buildReportFromWorkbook(
-  workbook: ReturnType<typeof loadWorkbook>,
+export function buildSharedImportPlan(
+  rows: ExistingWorksheetRows,
   existingMembers: ExistingMemberRecord[],
-): DryRunReport {
-  const { sheetNames, matchedSheetNames, rows, sheets } = workbook
-
+) {
   const mappedRows = mapImportRows(rows)
   const validation = validateMappedRows(mappedRows)
   const validRows = filterValidMappedRows(mappedRows)
@@ -105,6 +103,42 @@ function buildReportFromWorkbook(
     coreMemberFieldUpdatePlan,
     sensitiveDetailPlan,
   )
+
+  return {
+    mappedRows,
+    validation,
+    validRows,
+    duplicates,
+    dedupedRows,
+    overlaps,
+    existingMemberLookup,
+    importPlan,
+    memberActionPlan,
+    coreMemberFieldUpdatePlan,
+    sensitiveDetailPlan,
+    historyActionPlan,
+  }
+}
+
+function buildReportFromWorkbook(
+  workbook: ReturnType<typeof loadWorkbook>,
+  existingMembers: ExistingMemberRecord[],
+): DryRunReport {
+  const { sheetNames, matchedSheetNames, rows, sheets } = workbook
+  const {
+    mappedRows,
+    validation,
+    validRows,
+    duplicates,
+    dedupedRows,
+    overlaps,
+    existingMemberLookup,
+    importPlan,
+    memberActionPlan,
+    coreMemberFieldUpdatePlan,
+    sensitiveDetailPlan,
+    historyActionPlan,
+  } = buildSharedImportPlan(rows, existingMembers)
 
   return {
     workbook: {

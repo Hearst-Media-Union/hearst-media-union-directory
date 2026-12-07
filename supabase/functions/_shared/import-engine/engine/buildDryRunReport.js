@@ -11,8 +11,7 @@ import { detectDuplicateEmployeeNumbers } from '../validation/detectDuplicateEmp
 import { filterValidMappedRows } from '../validation/filterValidMappedRows.js';
 import { validateMappedRows } from '../validation/validateMappedRows.js';
 import { loadWorkbook, loadWorkbookFromBuffer } from '../workbook/loadWorkbook.js';
-function buildReportFromWorkbook(workbook, existingMembers) {
-    const { sheetNames, matchedSheetNames, rows, sheets } = workbook;
+export function buildSharedImportPlan(rows, existingMembers) {
     const mappedRows = mapImportRows(rows);
     const validation = validateMappedRows(mappedRows);
     const validRows = filterValidMappedRows(mappedRows);
@@ -25,6 +24,24 @@ function buildReportFromWorkbook(workbook, existingMembers) {
     const coreMemberFieldUpdatePlan = planCoreMemberFieldUpdates(memberActionPlan);
     const sensitiveDetailPlan = planSensitiveDetailActions(memberActionPlan);
     const historyActionPlan = planHistoryActions(memberActionPlan, coreMemberFieldUpdatePlan, sensitiveDetailPlan);
+    return {
+        mappedRows,
+        validation,
+        validRows,
+        duplicates,
+        dedupedRows,
+        overlaps,
+        existingMemberLookup,
+        importPlan,
+        memberActionPlan,
+        coreMemberFieldUpdatePlan,
+        sensitiveDetailPlan,
+        historyActionPlan,
+    };
+}
+function buildReportFromWorkbook(workbook, existingMembers) {
+    const { sheetNames, matchedSheetNames, rows, sheets } = workbook;
+    const { mappedRows, validation, validRows, duplicates, dedupedRows, overlaps, existingMemberLookup, importPlan, memberActionPlan, coreMemberFieldUpdatePlan, sensitiveDetailPlan, historyActionPlan, } = buildSharedImportPlan(rows, existingMembers);
     return {
         workbook: {
             allSheetNames: sheetNames,
