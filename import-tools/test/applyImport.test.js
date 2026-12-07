@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import XLSX from 'xlsx'
+import { createClient } from '@supabase/supabase-js'
 
 // The client captures fetch during initialization. Install the stub before importing the importer.
 process.env.SUPABASE_URL = 'http://127.0.0.1:54321'
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated-test-key'
 let handler
 globalThis.fetch = async (input, init) => handler(new Request(input, init))
-const { applyImport } = await import('../dist/execution/applyImport.js')
+const { applyImport, applyImportBuffer } = await import('../dist/execution/applyImport.js')
 
 const directory = mkdtempSync(join(tmpdir(), 'import-test-'))
 const workbookPath = join(directory, 'fixture.xlsx')
@@ -52,6 +53,24 @@ function mockDatabase({ failCreate = false, failSnapshot = false, failMark = fal
 test('successful import finalizes the batch', async () => {
   const updates = mockDatabase()
   const result = await applyImport(input)
+  assert.equal(result.importBatchId, 'batch-1')
+  assert.deepEqual(
+    updates.map((update) => update.status),
+    ['completed'],
+  )
+})
+
+test('uploaded workbook bytes use the supplied database client', async () => {
+  const updates = mockDatabase()
+  const client = createClient('http://127.0.0.1:54321', 'isolated-test-key')
+  const result = await applyImportBuffer(
+    readFileSync(workbookPath),
+    {
+      sourceFilename: 'fixture.xlsx',
+      monthLabel: '2026-01',
+    },
+    client,
+  )
   assert.equal(result.importBatchId, 'batch-1')
   assert.deepEqual(
     updates.map((update) => update.status),
