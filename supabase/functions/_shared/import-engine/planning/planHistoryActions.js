@@ -11,13 +11,36 @@ export function planHistoryActions(members, core, sensitive) {
             }
         }
     }
+    // Record the net status change, not transient changes between sheets.
+    const statusChanges = new Map();
     for (const action of members.toUpdate) {
-        if (!action.existingMember.isActive)
-            add(action.employeeNumber, 'reactivated', 'active_import', 'is_active', 'false', 'true');
+        statusChanges.set(action.employeeNumber, {
+            initial: action.existingMember.isActive,
+            final: true,
+            reason: 'active_import',
+        });
+    }
+    for (const action of members.toCreate) {
+        statusChanges.set(action.employeeNumber, {
+            initial: true,
+            final: true,
+            reason: 'active_import',
+        });
     }
     for (const action of members.toInactivate) {
-        if (action.wasActive)
-            add(action.employeeNumber, 'inactivated', `${action.reason}_import`, 'is_active', 'true', 'false');
+        const status = statusChanges.get(action.employeeNumber) ?? {
+            initial: action.existingMember?.isActive ?? true,
+            final: action.existingMember?.isActive ?? true,
+            reason: '',
+        };
+        status.final = false;
+        status.reason = `${action.reason}_import`;
+        statusChanges.set(action.employeeNumber, status);
+    }
+    for (const [employeeNumber, status] of statusChanges) {
+        if (status.initial !== status.final) {
+            add(employeeNumber, status.final ? 'reactivated' : 'inactivated', status.reason, 'is_active', String(status.initial), String(status.final));
+        }
     }
     for (const action of members.toCreate) {
         const salary = action.row.annualSalaryOrHourlyRate;

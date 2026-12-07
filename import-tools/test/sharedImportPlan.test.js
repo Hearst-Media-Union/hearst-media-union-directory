@@ -55,3 +55,35 @@ test('unchanged active records produce no planned field or history changes', () 
   assert.equal(plan.sensitiveDetailPlan.summary.totalFieldUpdateCount, 0)
   assert.deepEqual(plan.historyActionPlan.rows, [])
 })
+
+test('overlapping sheets do not plan status history when final status is unchanged', () => {
+  const member = {
+    memberId: 'member-1',
+    employeeNumber: '123',
+    isActive: false,
+    legalFirstName: 'Alex',
+    legalLastName: null,
+    preferredName: null,
+    workEmail: null,
+    primaryPhone: null,
+    location: null,
+    assignmentName: null,
+    unitTitle: null,
+    brand: null,
+    unitTier: null,
+    dateOfBirth: null,
+    gender: null,
+    ethnicity: null,
+    annualSalaryOrHourlyRate: null,
+  }
+  const plan = buildSharedImportPlan(
+    {
+      active: [{ 'Employee Number': '123', 'Legal First Name': 'Alex' }],
+      leavers: [{ 'Employee Number': '123' }],
+      promotions: [{ 'Person Number': '123' }],
+    },
+    [member],
+  )
+  assert.equal(plan.memberActionPlan.toInactivate.length, 2)
+  assert.deepEqual(plan.historyActionPlan.rows, [])
+})
