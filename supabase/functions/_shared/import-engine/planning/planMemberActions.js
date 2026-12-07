@@ -2,6 +2,10 @@ export function planMemberActions(importPlan, existingMemberLookup) {
     const toCreate = [];
     const toUpdate = [];
     const toInactivate = [];
+    const activeState = new Map();
+    for (const [employeeNumber, member] of existingMemberLookup) {
+        activeState.set(employeeNumber, member.isActive);
+    }
     for (const row of importPlan.activeCandidates) {
         const employeeNumber = row.employeeNumber;
         if (!employeeNumber) {
@@ -14,6 +18,7 @@ export function planMemberActions(importPlan, existingMemberLookup) {
                 employeeNumber,
                 row,
             });
+            activeState.set(employeeNumber, true);
             continue;
         }
         toUpdate.push({
@@ -22,6 +27,7 @@ export function planMemberActions(importPlan, existingMemberLookup) {
             existingMember,
             row,
         });
+        activeState.set(employeeNumber, true);
     }
     for (const row of importPlan.leaverCandidates) {
         const employeeNumber = row.employeeNumber;
@@ -29,16 +35,18 @@ export function planMemberActions(importPlan, existingMemberLookup) {
             continue;
         }
         const existingMember = existingMemberLookup.get(employeeNumber);
-        if (!existingMember || !existingMember.isActive) {
+        if (!activeState.has(employeeNumber)) {
             continue;
         }
         toInactivate.push({
             type: 'inactivate',
             employeeNumber,
-            existingMember,
+            existingMember: existingMember ?? null,
+            wasActive: activeState.get(employeeNumber) ?? false,
             row,
             reason: 'leaver',
         });
+        activeState.set(employeeNumber, false);
     }
     for (const row of importPlan.promotionCandidates) {
         const employeeNumber = row.employeeNumber;
@@ -46,16 +54,18 @@ export function planMemberActions(importPlan, existingMemberLookup) {
             continue;
         }
         const existingMember = existingMemberLookup.get(employeeNumber);
-        if (!existingMember || !existingMember.isActive) {
+        if (!activeState.has(employeeNumber)) {
             continue;
         }
         toInactivate.push({
             type: 'inactivate',
             employeeNumber,
-            existingMember,
+            existingMember: existingMember ?? null,
+            wasActive: activeState.get(employeeNumber) ?? false,
             row,
             reason: 'promotion',
         });
+        activeState.set(employeeNumber, false);
     }
     return {
         toCreate,
