@@ -1,13 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
-import { loadWorkbook } from '../workbook/loadWorkbook.js';
+import { loadWorkbook, loadWorkbookFromBuffer } from '../workbook/loadWorkbook.js';
 import { getExistingMembers } from '../adapters/getExistingMembers.js';
 import { buildSharedImportPlan } from '../engine/buildDryRunReport.js';
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!supabaseUrl || !supabaseServiceRoleKey) {
-    throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
+function createImportClient() {
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key)
+        throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
+    return createClient(url, key);
 }
-const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
 function countProcessedRows(workbook) {
     return (workbook.rows.active.length + workbook.rows.leavers.length + workbook.rows.promotions.length);
 }
@@ -81,9 +82,14 @@ function buildSensitiveDetailRows(activeRows, existingByEmployeeNumber, plannedE
         .filter((row) => row !== null);
 }
 export async function applyImport(input) {
-    const workbook = loadWorkbook(input.workbookPath);
+    return applyLoadedWorkbook(loadWorkbook(input.workbookPath), input, createImportClient());
+}
+export async function applyImportBuffer(buffer, input, supabase) {
+    return applyLoadedWorkbook(loadWorkbookFromBuffer(buffer), input, supabase);
+}
+async function applyLoadedWorkbook(workbook, input, supabase) {
     const processedCount = countProcessedRows(workbook);
-    const existingMembers = await getExistingMembers(workbook.rows);
+    const existingMembers = await getExistingMembers(workbook.rows, supabase);
     const plan = buildSharedImportPlan(workbook.rows, existingMembers);
     const activeRows = plan.dedupedRows.active;
     const membersToCreate = plan.memberActionPlan.toCreate.map((action) => action.row);

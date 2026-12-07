@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { mapActiveRow, mapLeaverRow, mapPromotionRow } from '../mapping/mapImportRow.js'
 import type { ExistingMemberRecord } from './buildExistingMemberLookup.js'
 
@@ -32,26 +33,12 @@ type MemberRow = {
   unit_tier: string | null
 }
 
-const supabaseUrl = process.env.SUPABASE_URL
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-const missingVariables: string[] = []
-
-if (!supabaseUrl) {
-  missingVariables.push('SUPABASE_URL')
+function createImportClient(): SupabaseClient {
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
+  return createClient(url, key)
 }
-
-if (!serviceRoleKey) {
-  missingVariables.push('SUPABASE_SERVICE_ROLE_KEY')
-}
-
-if (!supabaseUrl || !serviceRoleKey) {
-  throw new Error(
-    `Missing required environment variables:\n\n- ${missingVariables.join('\n- ')}\n\nCreate a .env file in the import-tools directory and define these values before running the importer.`,
-  )
-}
-
-const supabase = createClient(supabaseUrl, serviceRoleKey)
 
 function collectEmployeeNumbers(rows: WorksheetRowsInput): string[] {
   const employeeNumbers = new Set<string>()
@@ -116,6 +103,7 @@ function chunkValues<T>(values: T[], size: number): T[][] {
 
 export async function getExistingMembers(
   rows: WorksheetRowsInput,
+  supabase: SupabaseClient = createImportClient(),
 ): Promise<ExistingMemberRecord[]> {
   const employeeNumbers = collectEmployeeNumbers(rows)
 
