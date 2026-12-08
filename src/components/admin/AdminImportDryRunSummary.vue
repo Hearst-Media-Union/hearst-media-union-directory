@@ -243,6 +243,9 @@
         <summary class="cursor-pointer font-medium text-(--color-brand-navy)">
           Member inactivations ({{ result.report.sampleActions.memberInactivations.length }})
         </summary>
+        <p class="mt-3 text-sm text-slate-600">
+          Inactivating a member removes their committee and leadership assignments.
+        </p>
         <ul
           v-if="result.report.sampleActions.memberInactivations.length > 0"
           class="mt-3 max-h-80 space-y-2 overflow-y-auto text-sm"

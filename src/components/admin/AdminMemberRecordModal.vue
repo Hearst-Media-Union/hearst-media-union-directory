@@ -270,6 +270,9 @@
             @update:model-value="updateField('inactiveReason', $event)"
           />
         </div>
+        <p v-if="isEditing && !editableMember.isActive" class="text-sm text-slate-600">
+          Saving an inactive status removes this member's committee and leadership assignments.
+        </p>
       </section>
 
       <section v-if="!isEditing" class="space-y-3 border-t border-(--color-app-border) pt-5">
