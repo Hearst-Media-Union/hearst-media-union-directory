@@ -34,6 +34,8 @@
             label="Legal First Name"
             :value="selectedMember.legalFirstName"
             :is-editing="isEditing"
+            required
+            :error="isFirstNameValid ? '' : 'Enter a first name.'"
             @update:model-value="updateField('legalFirstName', $event)"
           />
 
@@ -42,6 +44,8 @@
             label="Legal Last Name"
             :value="selectedMember.legalLastName"
             :is-editing="isEditing"
+            required
+            :error="isLastNameValid ? '' : 'Enter a last name.'"
             @update:model-value="updateField('legalLastName', $event)"
           />
 
@@ -350,6 +354,8 @@ defineProps<{
   isWorkEmailValid: boolean
   isPersonalEmailValid: boolean
   isPhoneValid: boolean
+  isFirstNameValid: boolean
+  isLastNameValid: boolean
 }>()
 
 const emit = defineEmits<{
