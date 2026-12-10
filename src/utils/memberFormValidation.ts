@@ -1,3 +1,7 @@
+export function isRequiredTextValid(value: string) {
+  return value.trim().length > 0
+}
+
 export function isValidEmail(value: string) {
   const trimmedValue = value.trim()
 

@@ -97,6 +97,8 @@
       :is-work-email-valid="isEditableWorkEmailValid"
       :is-personal-email-valid="isEditablePersonalEmailValid"
       :is-phone-valid="isEditablePhoneValid"
+      :is-first-name-valid="isEditableFirstNameValid"
+      :is-last-name-valid="isEditableLastNameValid"
       @close="closeMemberModal"
       @edit="startMemberEdit"
       @cancel="cancelMemberEdit"
@@ -110,7 +112,12 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, onMounted } from 'vue'
-import { formatPhoneNumber, isValidEmail, isValidOptionalPhone } from '@/utils/memberFormValidation'
+import {
+  formatPhoneNumber,
+  isRequiredTextValid,
+  isValidEmail,
+  isValidOptionalPhone,
+} from '@/utils/memberFormValidation'
 import AdminMemberForm from '@/components/admin/AdminMemberForm.vue'
 import {
   createAdminMember,
@@ -167,9 +174,17 @@ const isEditablePersonalEmailValid = computed(() =>
 )
 
 const isEditablePhoneValid = computed(() => isValidOptionalPhone(editablePhoneRawValue.value))
+const isEditableFirstNameValid = computed(() =>
+  editableMember.value ? isRequiredTextValid(editableMember.value.legalFirstName) : false,
+)
+const isEditableLastNameValid = computed(() =>
+  editableMember.value ? isRequiredTextValid(editableMember.value.legalLastName) : false,
+)
 
 const canSaveMemberChanges = computed(
   () =>
+    isEditableFirstNameValid.value &&
+    isEditableLastNameValid.value &&
     isEditableWorkEmailValid.value &&
     isEditablePersonalEmailValid.value &&
     isEditablePhoneValid.value &&
@@ -272,7 +287,7 @@ function updateEditableMemberField(field: keyof AdminEditableMember, value: stri
 }
 
 async function saveMemberChanges() {
-  if (!editableMember.value) {
+  if (!editableMember.value || !canSaveMemberChanges.value) {
     return
   }
 

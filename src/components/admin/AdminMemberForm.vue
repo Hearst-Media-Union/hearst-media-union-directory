@@ -16,6 +16,7 @@
           v-model="legalFirstName"
           class="h-10 w-full rounded border border-(--color-border) bg-white px-3 text-sm"
           type="text"
+          required
         />
       </label>
 
@@ -25,6 +26,7 @@
           v-model="legalLastName"
           class="h-10 w-full rounded border border-(--color-border) bg-white px-3 text-sm"
           type="text"
+          required
         />
       </label>
 
@@ -89,7 +91,10 @@
           @input="handlePhoneInput"
           @paste="handlePhonePaste"
         />
-        <p v-if="phone.length > 0 && !isPhoneValid" class="text-xs text-(--color-brand-red)">
+        <p
+          v-if="phoneRawValue.length > 0 && !isPhoneValid"
+          class="text-xs text-(--color-brand-red)"
+        >
           Enter a valid 10-digit U.S. phone number.
         </p>
       </label>
@@ -122,10 +127,10 @@
 import { computed, ref, watch } from 'vue'
 import {
   formatPhoneNumber,
-  getPhoneDigits,
   getSuggestedWorkEmailLocalPart,
-  hasInvalidPhoneCharacters,
+  isRequiredTextValid,
   isValidEmail,
+  isValidOptionalPhone,
   isValidWorkEmailLocalPart,
 } from '@/utils/memberFormValidation'
 import type { AdminMemberPayload } from '@/types/member'
@@ -170,15 +175,7 @@ const isWorkEmailLocalPartValid = computed(() =>
 
 const isPersonalEmailValid = computed(() => isValidEmail(personalEmail.value))
 
-const phoneHasInvalidCharacters = computed(() => hasInvalidPhoneCharacters(phoneRawValue.value))
-
-const phoneDigits = computed(() => getPhoneDigits(phoneRawValue.value))
-
-const isPhoneValid = computed(
-  () =>
-    phoneRawValue.value.trim().length === 0 ||
-    (!phoneHasInvalidCharacters.value && phoneDigits.value.length === 10),
-)
+const isPhoneValid = computed(() => isValidOptionalPhone(phoneRawValue.value))
 
 const workEmailAlreadyExists = computed(() => {
   const normalizedWorkEmail = workEmail.value.trim().toLowerCase()
@@ -194,8 +191,8 @@ const hasEditedWorkEmail = ref(false)
 
 const canSubmitMember = computed(
   () =>
-    legalFirstName.value.trim().length > 0 &&
-    legalLastName.value.trim().length > 0 &&
+    isRequiredTextValid(legalFirstName.value) &&
+    isRequiredTextValid(legalLastName.value) &&
     isWorkEmailLocalPartValid.value &&
     !workEmailAlreadyExists.value &&
     isPersonalEmailValid.value &&
