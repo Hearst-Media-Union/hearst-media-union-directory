@@ -41,10 +41,69 @@
         :key="committee.id"
         class="rounded-lg border border-(--color-border) bg-white p-5 shadow-sm"
       >
-        <div class="space-y-1">
-          <h2 class="font-condensed text-xl font-semibold text-(--color-brand-navy)">
-            {{ committee.name }}
-          </h2>
+        <form
+          v-if="editingCommitteeId === committee.id"
+          class="space-y-3"
+          @submit.prevent="saveCommittee"
+        >
+          <label class="block space-y-1 text-sm">
+            <span class="font-medium text-(--color-brand-navy)">Committee name</span>
+            <input
+              v-model="editingName"
+              type="text"
+              required
+              class="h-10 w-full rounded border border-(--color-border) bg-white px-3"
+              :disabled="isSavingCommittee"
+            />
+          </label>
+          <label class="block space-y-1 text-sm">
+            <span class="font-medium text-(--color-brand-navy)">Description</span>
+            <textarea
+              v-model="editingDescription"
+              rows="3"
+              class="w-full rounded border border-(--color-border) bg-white px-3 py-2"
+              :disabled="isSavingCommittee"
+            />
+          </label>
+          <p v-if="duplicateEditingName" class="text-sm text-(--color-brand-red)">
+            This committee already exists.
+          </p>
+          <p v-if="editingError" role="alert" class="text-sm text-(--color-brand-red)">
+            {{ editingError }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              class="rounded bg-(--color-brand-red) px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+              :disabled="!canSaveCommittee"
+            >
+              {{ isSavingCommittee ? 'Saving…' : 'Save' }}
+            </button>
+            <button
+              type="button"
+              class="rounded border border-(--color-border) px-3 py-2 text-sm text-(--color-brand-navy) disabled:opacity-50"
+              :disabled="isSavingCommittee"
+              @click="cancelEditing"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+        <div v-else class="space-y-1">
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="font-condensed text-xl font-semibold text-(--color-brand-navy)">
+              {{ committee.name }}
+            </h2>
+            <button
+              type="button"
+              class="text-sm font-medium text-(--color-brand-red) hover:underline disabled:opacity-50"
+              :disabled="isSavingCommittee || editingCommitteeId !== null"
+              :aria-label="`Edit ${committee.name}`"
+              @click="startEditing(committee)"
+            >
+              Edit
+            </button>
+          </div>
 
           <p v-if="committee.description" class="text-sm leading-6 text-slate-600">
             {{ committee.description }}
@@ -90,12 +149,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   createCommittee,
   createCommitteeMembership,
   deleteCommitteeMembership,
   fetchCommittees,
+  updateCommittee,
 } from '@/services/committees'
 import { fetchMemberDirectory } from '@/services/memberDirectory'
 import type { Committee } from '@/types/committee'
@@ -111,6 +171,68 @@ const successMessage = ref<string | null>(null)
 const isSubmittingMembership = ref(false)
 const deletingMembershipId = ref<string | null>(null)
 const isSubmittingCommittee = ref(false)
+const editingCommitteeId = ref<string | null>(null)
+const editingName = ref('')
+const editingDescription = ref('')
+const editingError = ref('')
+const isSavingCommittee = ref(false)
+const duplicateEditingName = computed(() => {
+  const name = editingName.value.trim().toLowerCase()
+  return (
+    name.length > 0 &&
+    committees.value.some(
+      (committee) =>
+        committee.id !== editingCommitteeId.value && committee.name.trim().toLowerCase() === name,
+    )
+  )
+})
+const canSaveCommittee = computed(
+  () =>
+    editingCommitteeId.value !== null &&
+    editingName.value.trim().length > 0 &&
+    !duplicateEditingName.value &&
+    !isSavingCommittee.value,
+)
+
+function startEditing(committee: Committee) {
+  editingCommitteeId.value = committee.id
+  editingName.value = committee.name
+  editingDescription.value = committee.description
+  editingError.value = ''
+  successMessage.value = null
+}
+
+function cancelEditing() {
+  if (isSavingCommittee.value) return
+  editingCommitteeId.value = null
+  editingError.value = ''
+}
+
+async function saveCommittee() {
+  const id = editingCommitteeId.value
+  if (!id || !canSaveCommittee.value) return
+  isSavingCommittee.value = true
+  editingError.value = ''
+  try {
+    const updated = await updateCommittee(id, {
+      name: editingName.value,
+      description: editingDescription.value,
+    })
+    committees.value = committees.value
+      .map((committee) =>
+        committee.id === id
+          ? { ...committee, name: updated.name, description: updated.description }
+          : committee,
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))
+    editingCommitteeId.value = null
+    successMessage.value = 'Committee updated.'
+  } catch {
+    editingError.value = 'Unable to update committee. Please try again.'
+  } finally {
+    isSavingCommittee.value = false
+  }
+}
 
 async function addCommittee(payload: { name: string; description: string }) {
   isSubmittingCommittee.value = true

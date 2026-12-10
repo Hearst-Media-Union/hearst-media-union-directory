@@ -125,3 +125,20 @@ export async function createCommittee(payload: CommitteePayload) {
     throw new Error(error.message)
   }
 }
+
+export async function updateCommittee(id: string, payload: CommitteePayload) {
+  const { data, error } = await supabase
+    .from('committees')
+    .update({ name: payload.name.trim(), description: payload.description.trim() || null })
+    .eq('id', id)
+    .select('id, name, description')
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error('Committee was not found or could not be updated.')
+  return {
+    id: data.id as string,
+    name: data.name as string,
+    description: (data.description as string | null) ?? '',
+  }
+}
