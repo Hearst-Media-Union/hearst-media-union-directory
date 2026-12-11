@@ -24,6 +24,7 @@
     <section v-if="successMessage" class="text-sm text-slate-700">
       {{ successMessage }}
     </section>
+    <p v-if="chairError" role="alert" class="text-sm text-(--color-brand-red)">{{ chairError }}</p>
 
     <section v-if="isLoading" class="text-sm text-slate-600">Loading committee membership…</section>
 
@@ -125,6 +126,11 @@
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-(--color-brand-navy)">
                 {{ member.name }}
+                <span
+                  v-if="member.isChair"
+                  class="ml-2 text-xs font-semibold text-(--color-brand-red)"
+                  >Chair</span
+                >
               </p>
 
               <p class="truncate text-xs text-slate-500">
@@ -133,14 +139,31 @@
               </p>
             </div>
 
-            <button
-              type="button"
-              class="shrink-0 text-xs font-medium text-(--color-brand-red) disabled:cursor-not-allowed disabled:text-slate-400"
-              :disabled="deletingMembershipId === member.membershipId"
-              @click="removeMembership(member.membershipId)"
-            >
-              {{ deletingMembershipId === member.membershipId ? 'Removing…' : 'Remove' }}
-            </button>
+            <div class="flex shrink-0 flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                class="text-xs font-medium text-(--color-brand-navy) underline disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="savingChairMembershipId !== null || deletingMembershipId !== null"
+                :aria-label="`${member.isChair ? 'Remove chair role from' : 'Make chair'} ${member.name} in ${committee.name}`"
+                @click="setChair(committee.id, member.membershipId, !member.isChair)"
+              >
+                {{
+                  savingChairMembershipId === member.membershipId
+                    ? 'Saving…'
+                    : member.isChair
+                      ? 'Remove chair role'
+                      : 'Make chair'
+                }}
+              </button>
+              <button
+                type="button"
+                class="shrink-0 text-xs font-medium text-(--color-brand-red) disabled:cursor-not-allowed disabled:text-slate-400"
+                :disabled="deletingMembershipId !== null || savingChairMembershipId !== null"
+                @click="removeMembership(member.membershipId)"
+              >
+                {{ deletingMembershipId === member.membershipId ? 'Removing…' : 'Remove' }}
+              </button>
+            </div>
           </li>
         </ul>
       </article>
@@ -156,6 +179,7 @@ import {
   deleteCommitteeMembership,
   fetchCommittees,
   updateCommittee,
+  updateCommitteeChair,
 } from '@/services/committees'
 import { fetchMemberDirectory } from '@/services/memberDirectory'
 import type { Committee } from '@/types/committee'
@@ -171,6 +195,8 @@ const successMessage = ref<string | null>(null)
 const isSubmittingMembership = ref(false)
 const deletingMembershipId = ref<string | null>(null)
 const isSubmittingCommittee = ref(false)
+const savingChairMembershipId = ref<string | null>(null)
+const chairError = ref('')
 const editingCommitteeId = ref<string | null>(null)
 const editingName = ref('')
 const editingDescription = ref('')
@@ -263,6 +289,31 @@ async function removeMembership(membershipId: string) {
     errorMessage.value = 'Unable to remove committee membership.'
   } finally {
     deletingMembershipId.value = null
+  }
+}
+
+async function setChair(committeeId: string, membershipId: string, isChair: boolean) {
+  if (savingChairMembershipId.value !== null || deletingMembershipId.value !== null) return
+  savingChairMembershipId.value = membershipId
+  chairError.value = ''
+  successMessage.value = null
+  try {
+    const updated = await updateCommitteeChair(membershipId, isChair)
+    committees.value = committees.value.map((committee) =>
+      committee.id === committeeId
+        ? {
+            ...committee,
+            members: committee.members.map((member) =>
+              member.membershipId === membershipId ? { ...member, isChair: updated } : member,
+            ),
+          }
+        : committee,
+    )
+    successMessage.value = updated ? 'Committee chair assigned.' : 'Committee chair role removed.'
+  } catch {
+    chairError.value = 'Unable to update the chair role. Please try again.'
+  } finally {
+    savingChairMembershipId.value = null
   }
 }
 

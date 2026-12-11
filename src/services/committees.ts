@@ -17,6 +17,7 @@ type CommitteeMemberProfileRow = {
 
 type CommitteeMemberRow = {
   id: string
+  is_chair: boolean
   members: CommitteeMemberProfileRow | CommitteeMemberProfileRow[] | null
 }
 
@@ -48,7 +49,7 @@ function mapCommitteeMemberRow(row: CommitteeMemberRow): CommitteeMember | null 
     name: getDisplayName(member),
     brand: member.brand || '',
     email: member.work_email || '',
-    isChair: false,
+    isChair: row.is_chair,
   }
 }
 
@@ -74,6 +75,7 @@ export async function fetchCommittees() {
         description,
         member_committees (
           id,
+          is_chair,
           members (
             id,
             legal_first_name,
@@ -113,6 +115,19 @@ export async function deleteCommitteeMembership(membershipId: string) {
   if (error) {
     throw new Error(error.message)
   }
+}
+
+export async function updateCommitteeChair(membershipId: string, isChair: boolean) {
+  const { data, error } = await supabase
+    .from('member_committees')
+    .update({ is_chair: isChair })
+    .eq('id', membershipId)
+    .select('id, is_chair')
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error('Committee membership was not found or could not be updated.')
+  return data.is_chair as boolean
 }
 
 export async function createCommittee(payload: CommitteePayload) {
