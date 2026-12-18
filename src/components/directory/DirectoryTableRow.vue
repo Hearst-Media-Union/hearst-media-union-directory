@@ -17,7 +17,7 @@
     <span>{{ member.area }}</span>
 
     <div class="flex flex-wrap gap-1">
-      <BaseTag v-for="committee in member.committees" :key="committee" :committee="committee" />
+      <BaseTag v-for="committee in member.committees" :key="committee.id" :committee="committee" />
     </div>
   </button>
 </template>

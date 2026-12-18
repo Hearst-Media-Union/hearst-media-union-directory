@@ -21,7 +21,7 @@
     </span>
 
     <div v-if="member.committees.length > 0" class="mt-3 flex flex-wrap gap-1">
-      <BaseTag v-for="committee in member.committees" :key="committee" :committee="committee" />
+      <BaseTag v-for="committee in member.committees" :key="committee.id" :committee="committee" />
     </div>
   </button>
 </template>

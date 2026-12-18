@@ -25,14 +25,15 @@ export function useDirectoryFilters(members: Ref<DirectoryFilterableMember[]>) {
           member.title,
           member.unit,
           member.area,
-          ...member.committees,
+          ...member.committees.flatMap((committee) => [committee.name, committee.abbreviation]),
         ]
           .filter((value): value is string => Boolean(value))
           .some((value) => value.toLowerCase().includes(normalizedSearchTerm))
       const matchesBrand = !brandFilter.value || member.brand === brandFilter.value
       const matchesLocation = !locationFilter.value || member.area === locationFilter.value
       const matchesCommittee =
-        !committeeFilter.value || member.committees.includes(committeeFilter.value)
+        !committeeFilter.value ||
+        member.committees.some((committee) => committee.name === committeeFilter.value)
       const matchesUnitTitle = !unitTitleFilter.value || member.unit === unitTitleFilter.value
 
       return (
