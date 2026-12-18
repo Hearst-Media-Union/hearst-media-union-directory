@@ -99,7 +99,7 @@
         </h3>
 
         <div v-if="member.committees.length > 0" class="flex flex-wrap gap-2">
-          <BaseTag v-for="committee in member.committees" :key="committee" :committee="committee" />
+          <BaseTag v-for="committee in member.committees" :key="committee.id" :committee="committee" />
         </div>
 
         <p v-else class="font-sans text-table text-(--color-app-text)">None listed</p>

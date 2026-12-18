@@ -4,6 +4,7 @@ import { deriveMemberArea } from '@/utils/deriveMemberArea'
 import { getMemberRepresentationContacts } from '@/utils/getMemberRepresentationContacts'
 import type { LeadershipItem } from '@/types/leadership'
 import type { MemberDetail, MemberListItem } from '@/types/member'
+import type { CommitteeColor, CommitteeTag } from '@/types/committee'
 
 type MemberProfileMatchRow = {
   id: string
@@ -12,7 +13,11 @@ type MemberProfileMatchRow = {
 type MemberCommitteeRow = {
   committees:
     | {
+        id: string
         name: string
+        abbreviation: string | null
+        color: CommitteeColor
+        display_order: number
       }[]
     | null
 }
@@ -30,17 +35,6 @@ type MemberDirectoryRow = {
   unit_title: string | null
   location: string | null
   member_committees: MemberCommitteeRow[]
-}
-
-const committeeAbbreviations: Record<string, string> = {
-  'New Member Committee': 'NMC',
-  'Social Committee': 'SOC',
-  'Comms Committee': 'COMM',
-  'Equity Committee': 'EQ',
-  'Chaos Committee': 'CHA',
-  'Labor Management Committee': 'LMC',
-  'Area Captain': 'AC',
-  'Brand Steward': 'BS',
 }
 
 let leadershipAssignmentsCache: LeadershipItem[] | null = null
@@ -63,8 +57,17 @@ function getDisplayName(member: MemberDirectoryRow) {
   return `${member.legal_first_name} ${member.legal_last_name}`
 }
 
-function getCommitteeTagLabel(committeeName: string) {
-  return committeeAbbreviations[committeeName] || committeeName
+function getCommitteeTags(member: MemberDirectoryRow): CommitteeTag[] {
+  return member.member_committees
+    .flatMap((membership) => membership.committees ?? [])
+    .map((committee) => ({
+      id: committee.id,
+      name: committee.name,
+      abbreviation: committee.abbreviation || committee.name,
+      color: committee.color,
+      displayOrder: committee.display_order,
+    }))
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name))
 }
 
 function getDerivedArea(member: MemberDirectoryRow) {
@@ -84,10 +87,7 @@ function mapMemberDirectoryRow(member: MemberDirectoryRow): MemberListItem {
     title: member.assignment_name || '',
     unit: member.unit_title || '',
     area: getDerivedArea(member),
-    committees: member.member_committees
-      .flatMap((memberCommittee) => memberCommittee.committees ?? [])
-      .map((committee) => committee.name)
-      .map(getCommitteeTagLabel),
+    committees: getCommitteeTags(member),
   }
 }
 
@@ -111,10 +111,7 @@ async function mapMemberDetailRow(member: MemberDirectoryRow): Promise<MemberDet
     title: member.assignment_name || '',
     unit: member.unit_title || '',
     area,
-    committees: member.member_committees
-      .flatMap((memberCommittee) => memberCommittee.committees ?? [])
-      .map((committee) => committee.name)
-      .map(getCommitteeTagLabel),
+    committees: getCommitteeTags(member),
     representation,
   }
 }
@@ -137,7 +134,11 @@ export async function fetchMemberDirectory() {
         location,
         member_committees (
           committees (
-            name
+            id,
+            name,
+            abbreviation,
+            color,
+            display_order
           )
         )
       `,
@@ -173,7 +174,11 @@ export async function fetchMemberDetail(memberId: string) {
         location,
         member_committees (
           committees (
-            name
+            id,
+            name,
+            abbreviation,
+            color,
+            display_order
           )
         )
       `,

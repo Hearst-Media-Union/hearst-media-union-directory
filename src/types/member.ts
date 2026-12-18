@@ -1,3 +1,5 @@
+import type { CommitteeTag } from '@/types/committee'
+
 export interface MemberListItem {
   id: string
   name: string
@@ -7,7 +9,7 @@ export interface MemberListItem {
   title: string
   unit: string
   area: string
-  committees: string[]
+  committees: CommitteeTag[]
 }
 
 export interface MemberRepresentationContact {

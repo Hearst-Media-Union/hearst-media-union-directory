@@ -66,6 +66,12 @@
               :disabled="isSavingCommittee"
             />
           </label>
+          <CommitteeMetadataFields
+            v-model:abbreviation="editingAbbreviation"
+            v-model:color="editingColor"
+            v-model:display-order="editingDisplayOrder"
+            :disabled="isSavingCommittee"
+          />
           <p v-if="duplicateEditingName" class="text-sm text-(--color-brand-red)">
             This committee already exists.
           </p>
@@ -110,6 +116,10 @@
             {{ committee.description }}
           </p>
 
+          <p class="text-xs text-slate-500">
+            Tag: {{ committee.abbreviation || committee.name }} · {{ committee.color }} · Order:
+            {{ committee.displayOrder }}
+          </p>
           <p class="text-xs font-medium text-slate-500">{{ committee.members.length }} members</p>
         </div>
 
@@ -182,11 +192,14 @@ import {
   updateCommitteeChair,
 } from '@/services/committees'
 import { fetchMemberDirectory } from '@/services/memberDirectory'
-import type { Committee } from '@/types/committee'
+import type { Committee, CommitteeColor, CommitteePayload } from '@/types/committee'
+import CommitteeMetadataFields from '@/components/admin/CommitteeMetadataFields.vue'
 import type { MemberListItem } from '@/types/member'
+import { useMemberDirectoryStore } from '@/stores/memberDirectory'
 import AdminCommitteeMembershipForm from '@/components/admin/AdminCommitteeMembershipForm.vue'
 import AdminCommitteeForm from '@/components/admin/AdminCommitteeForm.vue'
 
+const directoryStore = useMemberDirectoryStore()
 const committees = ref<Committee[]>([])
 const members = ref<MemberListItem[]>([])
 const isLoading = ref(false)
@@ -200,6 +213,9 @@ const chairError = ref('')
 const editingCommitteeId = ref<string | null>(null)
 const editingName = ref('')
 const editingDescription = ref('')
+const editingAbbreviation = ref('')
+const editingColor = ref<CommitteeColor>('neutral')
+const editingDisplayOrder = ref(0)
 const editingError = ref('')
 const isSavingCommittee = ref(false)
 const duplicateEditingName = computed(() => {
@@ -217,6 +233,9 @@ const canSaveCommittee = computed(
     editingCommitteeId.value !== null &&
     editingName.value.trim().length > 0 &&
     !duplicateEditingName.value &&
+    Number.isInteger(editingDisplayOrder.value) &&
+    editingDisplayOrder.value >= 0 &&
+    editingDisplayOrder.value <= 999999 &&
     !isSavingCommittee.value,
 )
 
@@ -224,6 +243,9 @@ function startEditing(committee: Committee) {
   editingCommitteeId.value = committee.id
   editingName.value = committee.name
   editingDescription.value = committee.description
+  editingAbbreviation.value = committee.abbreviation
+  editingColor.value = committee.color
+  editingDisplayOrder.value = committee.displayOrder
   editingError.value = ''
   successMessage.value = null
 }
@@ -243,15 +265,15 @@ async function saveCommittee() {
     const updated = await updateCommittee(id, {
       name: editingName.value,
       description: editingDescription.value,
+      abbreviation: editingAbbreviation.value,
+      color: editingColor.value,
+      displayOrder: editingDisplayOrder.value,
     })
     committees.value = committees.value
-      .map((committee) =>
-        committee.id === id
-          ? { ...committee, name: updated.name, description: updated.description }
-          : committee,
-      )
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((committee) => (committee.id === id ? { ...committee, ...updated } : committee))
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name))
     editingCommitteeId.value = null
+    directoryStore.invalidateMembers()
     successMessage.value = 'Committee updated.'
   } catch {
     editingError.value = 'Unable to update committee. Please try again.'
@@ -260,13 +282,14 @@ async function saveCommittee() {
   }
 }
 
-async function addCommittee(payload: { name: string; description: string }) {
+async function addCommittee(payload: CommitteePayload) {
   isSubmittingCommittee.value = true
   errorMessage.value = null
   successMessage.value = null
 
   try {
     await createCommittee(payload)
+    directoryStore.invalidateMembers()
     await loadCommitteeMembershipPage()
     successMessage.value = 'Committee created.'
   } catch {

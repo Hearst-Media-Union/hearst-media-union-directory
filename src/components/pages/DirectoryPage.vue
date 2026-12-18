@@ -107,9 +107,16 @@ const locationOptions = computed(() =>
   getUniqueSortedValues(members.value.map((member) => member.area)),
 )
 
-const committeeOptions = computed(() =>
-  getUniqueSortedValues(members.value.flatMap((member) => member.committees)),
-)
+const committeeOptions = computed(() => {
+  const committees = new Map(
+    members.value
+      .flatMap((member) => member.committees)
+      .map((committee) => [committee.id, committee]),
+  )
+  return [...committees.values()]
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name))
+    .map((committee) => committee.name)
+})
 
 const unitTitleOptions = computed(() =>
   getUniqueSortedValues(members.value.map((member) => member.unit)),

@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabaseClient'
 import type {
   Committee,
+  CommitteeColor,
   CommitteeMember,
   CommitteeMembershipPayload,
   CommitteePayload,
@@ -25,6 +26,9 @@ type CommitteeRow = {
   id: string
   name: string
   description: string | null
+  abbreviation: string | null
+  color: CommitteeColor
+  display_order: number
   member_committees: CommitteeMemberRow[]
 }
 
@@ -58,6 +62,9 @@ function mapCommitteeRow(row: CommitteeRow): Committee {
     id: row.id,
     name: row.name,
     description: row.description || '',
+    abbreviation: row.abbreviation || '',
+    color: row.color,
+    displayOrder: row.display_order,
     members: row.member_committees
       .map(mapCommitteeMemberRow)
       .filter((member): member is CommitteeMember => member !== null)
@@ -73,6 +80,9 @@ export async function fetchCommittees() {
         id,
         name,
         description,
+        abbreviation,
+        color,
+        display_order,
         member_committees (
           id,
           is_chair,
@@ -87,6 +97,7 @@ export async function fetchCommittees() {
         )
       `,
     )
+    .order('display_order', { ascending: true })
     .order('name', { ascending: true })
 
   if (error) {
@@ -133,7 +144,10 @@ export async function updateCommitteeChair(membershipId: string, isChair: boolea
 export async function createCommittee(payload: CommitteePayload) {
   const { error } = await supabase.from('committees').insert({
     name: payload.name,
-    description: payload.description || null,
+    description: payload.description.trim() || null,
+    abbreviation: payload.abbreviation.trim() || null,
+    color: payload.color,
+    display_order: payload.displayOrder,
   })
 
   if (error) {
@@ -144,9 +158,15 @@ export async function createCommittee(payload: CommitteePayload) {
 export async function updateCommittee(id: string, payload: CommitteePayload) {
   const { data, error } = await supabase
     .from('committees')
-    .update({ name: payload.name.trim(), description: payload.description.trim() || null })
+    .update({
+      name: payload.name.trim(),
+      description: payload.description.trim() || null,
+      abbreviation: payload.abbreviation.trim() || null,
+      color: payload.color,
+      display_order: payload.displayOrder,
+    })
     .eq('id', id)
-    .select('id, name, description')
+    .select('id, name, description, abbreviation, color, display_order')
     .maybeSingle()
 
   if (error) throw new Error(error.message)
@@ -155,5 +175,8 @@ export async function updateCommittee(id: string, payload: CommitteePayload) {
     id: data.id as string,
     name: data.name as string,
     description: (data.description as string | null) ?? '',
+    abbreviation: (data.abbreviation as string | null) ?? '',
+    color: data.color as CommitteeColor,
+    displayOrder: data.display_order as number,
   }
 }

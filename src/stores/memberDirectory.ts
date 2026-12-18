@@ -19,6 +19,10 @@ export const useMemberDirectoryStore = defineStore('memberDirectory', () => {
     members.value = nextMembers
   }
 
+  function invalidateMembers() {
+    hasLoadedMembers.value = false
+  }
+
   function startLoading() {
     isLoading.value = true
     errorMessage.value = null
@@ -86,6 +90,7 @@ export const useMemberDirectoryStore = defineStore('memberDirectory', () => {
     memberCount,
     hasNoMembers,
     setMembers,
+    invalidateMembers,
     startLoading,
     finishLoading,
     setError,
