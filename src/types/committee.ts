@@ -33,6 +33,7 @@ export interface Committee {
   abbreviation: string
   color: CommitteeColor
   displayOrder: number
+  isArchived: boolean
   members: CommitteeMember[]
 }
 
