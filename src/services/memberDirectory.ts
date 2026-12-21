@@ -18,6 +18,7 @@ type MemberCommitteeRow = {
         abbreviation: string | null
         color: CommitteeColor
         display_order: number
+        is_archived: boolean
       }[]
     | null
 }
@@ -60,6 +61,7 @@ function getDisplayName(member: MemberDirectoryRow) {
 function getCommitteeTags(member: MemberDirectoryRow): CommitteeTag[] {
   return member.member_committees
     .flatMap((membership) => membership.committees ?? [])
+    .filter((committee) => !committee.is_archived)
     .map((committee) => ({
       id: committee.id,
       name: committee.name,
@@ -138,7 +140,8 @@ export async function fetchMemberDirectory() {
             name,
             abbreviation,
             color,
-            display_order
+            display_order,
+            is_archived
           )
         )
       `,
@@ -178,7 +181,8 @@ export async function fetchMemberDetail(memberId: string) {
             name,
             abbreviation,
             color,
-            display_order
+            display_order,
+            is_archived
           )
         )
       `,

@@ -74,7 +74,9 @@ const selectedMembershipAlreadyExists = computed(() => {
 const canSubmitMembership = computed(
   () =>
     selectedMemberId.value.length > 0 &&
-    selectedCommitteeId.value.length > 0 &&
+    props.committees.some(
+      (committee) => committee.id === selectedCommitteeId.value && !committee.isArchived,
+    ) &&
     !selectedMembershipAlreadyExists.value &&
     !props.isSubmittingMembership,
 )

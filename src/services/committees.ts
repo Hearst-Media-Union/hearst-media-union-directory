@@ -29,6 +29,7 @@ type CommitteeRow = {
   abbreviation: string | null
   color: CommitteeColor
   display_order: number
+  is_archived: boolean
   member_committees: CommitteeMemberRow[]
 }
 
@@ -65,6 +66,7 @@ function mapCommitteeRow(row: CommitteeRow): Committee {
     abbreviation: row.abbreviation || '',
     color: row.color,
     displayOrder: row.display_order,
+    isArchived: row.is_archived,
     members: row.member_committees
       .map(mapCommitteeMemberRow)
       .filter((member): member is CommitteeMember => member !== null)
@@ -72,8 +74,8 @@ function mapCommitteeRow(row: CommitteeRow): Committee {
   }
 }
 
-export async function fetchCommittees() {
-  const { data, error } = await supabase
+export async function fetchCommittees(includeArchived = false) {
+  let query = supabase
     .from('committees')
     .select(
       `
@@ -83,6 +85,7 @@ export async function fetchCommittees() {
         abbreviation,
         color,
         display_order,
+        is_archived,
         member_committees (
           id,
           is_chair,
@@ -99,6 +102,9 @@ export async function fetchCommittees() {
     )
     .order('display_order', { ascending: true })
     .order('name', { ascending: true })
+
+  if (!includeArchived) query = query.eq('is_archived', false)
+  const { data, error } = await query
 
   if (error) {
     throw new Error(error.message)
@@ -179,4 +185,17 @@ export async function updateCommittee(id: string, payload: CommitteePayload) {
     color: data.color as CommitteeColor,
     displayOrder: data.display_order as number,
   }
+}
+
+export async function updateCommitteeArchived(id: string, isArchived: boolean) {
+  const { data, error } = await supabase
+    .from('committees')
+    .update({ is_archived: isArchived })
+    .eq('id', id)
+    .select('id, is_archived')
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error('Committee was not found or could not be updated.')
+  return data.is_archived as boolean
 }
